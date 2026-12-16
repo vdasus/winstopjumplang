@@ -8,7 +8,7 @@
 namespace
 {
 constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
-constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.1.0";
+constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.1.1";
 constexpr UINT WM_TRAY = WM_APP + 1;
 // Shell hook events update the label at once; the timer covers windows that raise no event.
 constexpr UINT POLL_INTERVAL_MS = 100;

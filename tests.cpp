@@ -37,6 +37,22 @@ int main()
         DestroyIcon(icon);
     }
 
+    for (const wchar_t* label : {L"ENG", L"LIT", L"RUS"})
+    {
+        const std::vector<BYTE> opacity = RenderLabel(label, 16);
+        int letters = 0;
+        bool wasInk = false;
+        for (int x = 0; x < 16; ++x)
+        {
+            int peak = 0;
+            for (int y = 0; y < 16; ++y) peak = std::max<int>(peak, opacity[y * 16 + x]);
+            letters += peak && !wasInk;
+            wasInk = peak != 0;
+        }
+        CHECK(letters == 3); // an empty pixel column separates the letters
+        CHECK(std::count(opacity.begin(), opacity.end(), BYTE{255}) >= 10); // some strokes fill whole pixels
+    }
+
     std::puts(failures ? "Tests failed" : "All tests passed");
     return failures;
 }
