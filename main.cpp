@@ -1,18 +1,23 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <imm.h>
+#include "autostart.h"
 #include "label_icon.h"
 #include "layouts.h"
 
 namespace
 {
 constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
+constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.1.0";
 constexpr UINT WM_TRAY = WM_APP + 1;
-constexpr UINT POLL_INTERVAL_MS = 200;
-constexpr UINT POLL_TOLERANCE_MS = 50;
+// Shell hook events update the label at once; the timer covers windows that raise no event.
+constexpr UINT POLL_INTERVAL_MS = 100;
+constexpr UINT POLL_TOLERANCE_MS = 30;
 constexpr UINT MENU_EXIT = 1;
+constexpr UINT MENU_AUTOSTART = 2;
 
 UINT taskbarCreated;
+UINT shellHook;
 NOTIFYICONDATAW tray{sizeof(tray)};
 HWND lastWindow;
 HKL layout;
@@ -72,15 +77,27 @@ void SwitchLayout()
 
 void ShowMenu(HWND window)
 {
+    wchar_t path[MAX_PATH] = L"";
+    const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    const bool isPathValid = length && length < ARRAYSIZE(path);
+    const std::wstring command = L"\"" + std::wstring(path) + L"\"";
+    const bool isAutostart = IsAutostartEnabled(RUN_KEY, APP_NAME, command);
+
     POINT cursor;
     GetCursorPos(&cursor);
     HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, APP_TITLE);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING | (isAutostart ? MF_CHECKED : 0) | (isPathValid ? 0 : MF_GRAYED), MENU_AUTOSTART,
+        L"Start with Windows");
     AppendMenuW(menu, MF_STRING, MENU_EXIT, L"Exit");
     // Without this the menu stays open when the user clicks elsewhere.
     SetForegroundWindow(window);
-    if (TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window, nullptr) == MENU_EXIT)
-        DestroyWindow(window);
+    const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window, nullptr);
     DestroyMenu(menu);
+    if (selected == MENU_AUTOSTART && !SetAutostart(RUN_KEY, APP_NAME, command, !isAutostart))
+        MessageBoxW(window, L"Cannot change the startup setting.", APP_NAME, MB_ICONERROR);
+    if (selected == MENU_EXIT) DestroyWindow(window);
 }
 
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
@@ -88,6 +105,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     if (message == taskbarCreated && tray.hWnd)
     {
         UpdateIcon(NIM_ADD);
+        return 0;
+    }
+    if (message == shellHook && shellHook)
+    {
+        Poll();
         return 0;
     }
     switch (message)
@@ -134,6 +156,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     tray.uCallbackMessage = WM_TRAY;
     layout = GetKeyboardLayout(0);
     UpdateIcon(NIM_ADD);
+    shellHook = RegisterWindowMessageW(L"SHELLHOOK");
+    RegisterShellHookWindow(window);
     SetCoalescableTimer(window, 1, POLL_INTERVAL_MS, nullptr, POLL_TOLERANCE_MS);
 
     MSG message;

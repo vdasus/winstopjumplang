@@ -17,33 +17,45 @@ Hide the built-in indicator and run this utility instead. It shows the same thre
 icon of constant width. When the focused window reports no keyboard layout, the last known label stays.
 
 - Left click: switch to the next keyboard layout.
-- Right click: exit.
+- Right click: menu with the version, **Start with Windows** and **Exit**.
 - Follows the light and dark taskbar themes.
 - No window, no settings file, no network access. One executable of about 130 KB. In one 60-second measurement it
-  used about 3.4 MB of private memory and 0.05% of one CPU core.
+  used about 3.4 MB of private memory and 0.08% of one CPU core.
 
 ## Setup
 
-1. Build `WinStopJumpLang.exe` (see below) and put it in a permanent folder.
-2. Hide the built-in indicator. In PowerShell, without administrator rights:
-
-   ```powershell
-   Get-WinLanguageBarOption                        # note the current values
-   Set-WinLanguageBarOption -UseLegacyLanguageBar
-   ```
-
-   If a floating language bar appears, run the command below and select **Hidden** on the **Language Bar** tab:
-
-   ```powershell
-   rundll32.exe Shell32.dll,Control_RunDLL input.dll,,{C07337D3-DB2C-4D0B-9A93-B722A6C106E2}
-   ```
-
+1. Download `WinStopJumpLang.exe` from [Releases](https://github.com/vdasus/winstopjumplang/releases/latest) or
+   [build it](#build), and put it in a permanent folder.
+2. [Hide the built-in indicator](#hide-the-built-in-eng-indicator).
 3. Run `WinStopJumpLang.exe`. If the icon is in the overflow menu, drag it to the taskbar.
-4. To start it at sign-in, put a shortcut to it in the folder that opens with `Win+R`, `shell:startup`.
+4. To start it at sign-in, right-click the icon and select **Start with Windows**.
+
+### Hide the built-in ENG indicator
+
+Use one of the two ways. Neither needs administrator rights.
+
+**Settings:** open **Time & language > Typing > Advanced keyboard settings** and select
+**Use the desktop language bar when it's available**.
+
+**PowerShell:**
+
+```powershell
+Get-WinLanguageBarOption                        # note the current values
+Set-WinLanguageBarOption -UseLegacyLanguageBar
+```
+
+If the indicator is still visible, sign out and sign in again. If a floating language bar appears, run the command
+below and select **Hidden** on the **Language Bar** tab:
+
+```powershell
+rundll32.exe Shell32.dll,Control_RunDLL input.dll,,{C07337D3-DB2C-4D0B-9A93-B722A6C106E2}
+```
+
+To show the built-in indicator again, clear the same check box or see [Uninstall](#uninstall).
 
 ### Uninstall
 
-Exit the utility, delete the executable and the shortcut, then restore the built-in indicator:
+Clear **Start with Windows**, exit the utility and delete the executable. Then restore the built-in indicator:
 
 ```powershell
 Set-WinLanguageBarOption
@@ -59,14 +71,15 @@ Requires Visual Studio with the C++ desktop workload. In the **x64 Native Tools 
 mkdir build
 set FLAGS=/nologo /std:c++20 /utf-8 /W4 /WX /O1 /GL /MT /EHsc /DUNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /Fobuild\
 cl %FLAGS% main.cpp /Fe:build\WinStopJumpLang.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib imm32.lib advapi32.lib
-cl %FLAGS% tests.cpp /Fe:build\tests.exe /link user32.lib gdi32.lib
+cl %FLAGS% tests.cpp /Fe:build\tests.exe /link user32.lib gdi32.lib advapi32.lib
 build\tests.exe
 ```
 
 ## Known limits
 
 - A left click cannot switch the layout of a window that runs as administrator. `Win+Space` still works there.
-- The label can lag behind a layout change by up to 0.25 seconds.
+- If Windows raises no event for a layout change, the label updates within about 0.13 seconds.
+- **Start with Windows** does not show whether Task Manager has disabled the startup entry.
 
 ## License
 

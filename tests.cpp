@@ -1,4 +1,5 @@
 #include <cstdio>
+#include "autostart.h"
 #include "label_icon.h"
 #include "layouts.h"
 
@@ -19,6 +20,15 @@ int main()
     CHECK(NextLayout(layouts, Handle(1)) == Handle(2));
     CHECK(NextLayout(layouts, Handle(3)) == Handle(1));
     CHECK(NextLayout(layouts, Handle(9)) == Handle(1));
+
+    constexpr wchar_t TEST_KEY[] = L"Software\\WinStopJumpLangTests";
+    CHECK(!IsAutostartEnabled(TEST_KEY, L"App", L"\"C:\\a b.exe\""));
+    CHECK(SetAutostart(TEST_KEY, L"App", L"\"C:\\a b.exe\"", true));
+    CHECK(IsAutostartEnabled(TEST_KEY, L"App", L"\"C:\\a b.exe\""));
+    CHECK(!IsAutostartEnabled(TEST_KEY, L"App", L"\"C:\\moved.exe\""));
+    CHECK(SetAutostart(TEST_KEY, L"App", L"", false));
+    CHECK(!IsAutostartEnabled(TEST_KEY, L"App", L"\"C:\\a b.exe\""));
+    RegDeleteKeyW(HKEY_CURRENT_USER, TEST_KEY);
 
     for (int size : {16, 20, 24, 32})
     {
