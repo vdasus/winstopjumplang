@@ -56,7 +56,8 @@ inline std::vector<BYTE> RenderLabel(const std::wstring& label, int size)
     DeleteDC(dc);
     if (glyphs.empty()) return result;
 
-    const int height = size / 2, gap = std::max(1, size / 16);
+    // Two letters leave room for taller ones.
+    const int height = glyphs.size() > 2 ? size / 2 : size * 3 / 4, gap = std::max(1, size / 16);
     const int gaps = gap * (static_cast<int>(glyphs.size()) - 1);
     const double natural = static_cast<double>(height) / (bottom - top);
     const double scale = std::min(natural, static_cast<double>(size - gaps) / ink);

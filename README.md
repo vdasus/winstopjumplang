@@ -17,7 +17,9 @@ Hide the built-in indicator and run this utility instead. It shows the same thre
 icon of constant width. When the focused window reports no keyboard layout, the last known label stays.
 
 - Left click: switch to the next keyboard layout.
-- Right click: menu with the version, **Start with Windows** and **Exit**.
+- Right click: menu with the version, **Two-letter label**, **Start with Windows** and **Exit**.
+- **Two-letter label** shows `EN` instead of `ENG`, in letters about 1.5 times taller. Use it when three letters are
+  too small to read.
 - Follows the light and dark taskbar themes.
 - No window, no settings file, no network access. One executable of about 150 KB. In one 60-second measurement it
   used about 3.4 MB of private memory and 0.08% of one CPU core.
@@ -55,9 +57,11 @@ To show the built-in indicator again, clear the same check box or see [Uninstall
 
 ### Uninstall
 
-Clear **Start with Windows**, exit the utility and delete the executable. Then restore the built-in indicator:
+Clear **Start with Windows**, exit the utility and delete the executable. Then delete the saved label setting, if any,
+and restore the built-in indicator:
 
 ```powershell
+Remove-Item HKCU:\Software\WinStopJumpLang -ErrorAction Ignore
 Set-WinLanguageBarOption
 ```
 
@@ -77,6 +81,7 @@ build\tests.exe
 
 ## Known limits
 
+- A language without a two-letter ISO 639 code keeps its three-letter label.
 - A left click cannot switch the layout of a window that runs as administrator. `Win+Space` still works there.
 - If Windows raises no event for a layout change, the label updates within about 0.13 seconds.
 - **Start with Windows** does not show whether Task Manager has disabled the startup entry.

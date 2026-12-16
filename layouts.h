@@ -4,13 +4,15 @@
 #include <string>
 #include <vector>
 
-// Three-letter label as Windows shows it, for example ENG.
-inline std::wstring Label(HKL layout)
+// Label as Windows shows it, for example ENG, or its two-letter form, EN. A language without a two-letter code keeps
+// three letters.
+inline std::wstring Label(HKL layout, bool isTwoLetter)
 {
     wchar_t text[9] = L"";
     // The low word of a layout handle is the language identifier.
     const LCID locale = MAKELCID(LOWORD(reinterpret_cast<ULONG_PTR>(layout)), SORT_DEFAULT);
-    if (!GetLocaleInfoW(locale, LOCALE_SISO639LANGNAME2, text, ARRAYSIZE(text))) return L"???";
+    const LCTYPE type = isTwoLetter ? LOCALE_SISO639LANGNAME : LOCALE_SISO639LANGNAME2;
+    if (!GetLocaleInfoW(locale, type, text, ARRAYSIZE(text))) return L"???";
     CharUpperW(text);
     return text;
 }

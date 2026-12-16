@@ -8,28 +8,39 @@
 namespace
 {
 constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
-constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.1.1";
+constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.2.0";
+constexpr wchar_t SETTINGS_KEY[] = L"Software\\WinStopJumpLang";
+constexpr wchar_t TWO_LETTER_VALUE[] = L"TwoLetterLabel";
 constexpr UINT WM_TRAY = WM_APP + 1;
 // Shell hook events update the label at once; the timer covers windows that raise no event.
 constexpr UINT POLL_INTERVAL_MS = 100;
 constexpr UINT POLL_TOLERANCE_MS = 30;
 constexpr UINT MENU_EXIT = 1;
 constexpr UINT MENU_AUTOSTART = 2;
+constexpr UINT MENU_TWO_LETTER = 3;
 
 UINT taskbarCreated;
 UINT shellHook;
 NOTIFYICONDATAW tray{sizeof(tray)};
 HWND lastWindow;
 HKL layout;
+bool isTwoLetter;
+
+bool ReadFlag(const wchar_t* key, const wchar_t* name)
+{
+    DWORD value = 0, size = sizeof(value);
+    RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, nullptr, &value, &size);
+    return value != 0;
+}
 
 void UpdateIcon(DWORD action)
 {
-    DWORD light = 0, size = sizeof(light);
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-        L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    const bool light = ReadFlag(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"SystemUsesLightTheme");
 
     HICON previous = tray.hIcon;
-    tray.hIcon = CreateLabelIcon(Label(layout), GetSystemMetrics(SM_CXSMICON), light ? RGB(0, 0, 0) : RGB(255, 255, 255));
+    tray.hIcon = CreateLabelIcon(Label(layout, isTwoLetter), GetSystemMetrics(SM_CXSMICON),
+        light ? RGB(0, 0, 0) : RGB(255, 255, 255));
     const LCID locale = MAKELCID(LOWORD(reinterpret_cast<ULONG_PTR>(layout)), SORT_DEFAULT);
     if (!GetLocaleInfoW(locale, LOCALE_SLOCALIZEDDISPLAYNAME, tray.szTip, ARRAYSIZE(tray.szTip)))
         lstrcpyW(tray.szTip, L"Unknown language");
@@ -75,6 +86,15 @@ void SwitchLayout()
     SetForegroundWindow(lastWindow);
 }
 
+void ToggleTwoLetter(HWND window)
+{
+    const DWORD value = !isTwoLetter;
+    if (RegSetKeyValueW(HKEY_CURRENT_USER, SETTINGS_KEY, TWO_LETTER_VALUE, REG_DWORD, &value, sizeof(value)))
+        MessageBoxW(window, L"Cannot save the label setting.", APP_NAME, MB_ICONERROR);
+    isTwoLetter = value != 0;
+    UpdateIcon(NIM_MODIFY);
+}
+
 void ShowMenu(HWND window)
 {
     wchar_t path[MAX_PATH] = L"";
@@ -88,6 +108,7 @@ void ShowMenu(HWND window)
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, APP_TITLE);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING | (isTwoLetter ? MF_CHECKED : 0), MENU_TWO_LETTER, L"Two-letter label");
     AppendMenuW(menu, MF_STRING | (isAutostart ? MF_CHECKED : 0) | (isPathValid ? 0 : MF_GRAYED), MENU_AUTOSTART,
         L"Start with Windows");
     AppendMenuW(menu, MF_STRING, MENU_EXIT, L"Exit");
@@ -95,6 +116,7 @@ void ShowMenu(HWND window)
     SetForegroundWindow(window);
     const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window, nullptr);
     DestroyMenu(menu);
+    if (selected == MENU_TWO_LETTER) ToggleTwoLetter(window);
     if (selected == MENU_AUTOSTART && !SetAutostart(RUN_KEY, APP_NAME, command, !isAutostart))
         MessageBoxW(window, L"Cannot change the startup setting.", APP_NAME, MB_ICONERROR);
     if (selected == MENU_EXIT) DestroyWindow(window);
@@ -155,6 +177,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     tray.uCallbackMessage = WM_TRAY;
     layout = GetKeyboardLayout(0);
+    isTwoLetter = ReadFlag(SETTINGS_KEY, TWO_LETTER_VALUE);
     UpdateIcon(NIM_ADD);
     shellHook = RegisterWindowMessageW(L"SHELLHOOK");
     RegisterShellHookWindow(window);
