@@ -8,7 +8,7 @@
 namespace
 {
 constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
-constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.2.0";
+constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.4.0";
 constexpr wchar_t SETTINGS_KEY[] = L"Software\\WinStopJumpLang";
 constexpr wchar_t TWO_LETTER_VALUE[] = L"TwoLetterLabel";
 constexpr UINT WM_TRAY = WM_APP + 1;
@@ -23,6 +23,8 @@ UINT taskbarCreated;
 UINT shellHook;
 NOTIFYICONDATAW tray{sizeof(tray)};
 HWND lastWindow;
+HWND polledWindow;
+HKL polledLayout;
 HKL layout;
 bool isTwoLetter;
 
@@ -48,9 +50,8 @@ void UpdateIcon(DWORD action)
     if (previous) DestroyIcon(previous);
 }
 
-bool IsTaskbarOrSelf(HWND window)
+bool IsTaskbar(HWND window)
 {
-    if (window == tray.hWnd) return true;
     wchar_t name[64] = L"";
     GetClassNameW(window, name, ARRAYSIZE(name));
     for (const wchar_t* shell : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"NotifyIconOverflowWindow",
@@ -63,8 +64,9 @@ bool IsTaskbarOrSelf(HWND window)
 void Poll()
 {
     HWND window = GetForegroundWindow();
-    if (!window || window != lastWindow && IsTaskbarOrSelf(window)) return;
-    lastWindow = window;
+    if (!window || window == tray.hWnd) return;
+    const bool isTaskbar = IsTaskbar(window);
+    if (!isTaskbar) lastWindow = window;
 
     GUITHREADINFO info{sizeof(info)};
     HWND target = GetGUIThreadInfo(0, &info) && info.hwndFocus ? info.hwndFocus : window;
@@ -72,7 +74,12 @@ void Poll()
     if (HWND ime = ImmGetDefaultIMEWnd(target)) target = ime;
     const DWORD thread = GetWindowThreadProcessId(target, nullptr);
     HKL current = thread ? GetKeyboardLayout(thread) : nullptr;
-    if (!current || current == layout) return;
+    if (!current) return;
+    // Focus on the taskbar alone must not change the label: its layout can differ from that of the last window.
+    const bool isIgnored = isTaskbar && (window != polledWindow || current == polledLayout);
+    polledWindow = window;
+    polledLayout = current;
+    if (isIgnored || current == layout) return;
     layout = current;
     UpdateIcon(NIM_MODIFY);
 }

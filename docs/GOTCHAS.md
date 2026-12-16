@@ -24,3 +24,9 @@
 
 **Cause:** Windows blocks messages from a normal process to an elevated window. **Fix:** none in the utility; use
 `Win+Space` in that window.
+
+## The label does not follow a layout change while the taskbar has focus
+
+**Cause:** `Poll` skipped the taskbar windows, so the label stayed old until another window got focus. **Fix:** read the
+layout of the taskbar too, but update the label only when that layout changes while the taskbar keeps focus. Taskbar
+focus alone must not change the label, because the layout of the taskbar can differ from that of the last window.
