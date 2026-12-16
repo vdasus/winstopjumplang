@@ -9,7 +9,7 @@ Keeps the keyboard language label (`ENG`, `LIT`, ...) in a fixed place in the Wi
 ## The problem
 
 When a VDI or remote desktop window gets focus, the built-in Windows 11 language indicator can disappear. It comes
-back when the window loses focus. Each time, all tray icons shift sideways and clicks miss their target.
+back when the window loses focus. Each time, the tray icons to its left shift sideways and clicks miss their target.
 
 ## The solution
 
@@ -19,7 +19,7 @@ icon of constant width. When the focused window reports no keyboard layout, the 
 - Left click: switch to the next keyboard layout.
 - Right click: menu with the version, **Start with Windows** and **Exit**.
 - Follows the light and dark taskbar themes.
-- No window, no settings file, no network access. One executable of about 130 KB. In one 60-second measurement it
+- No window, no settings file, no network access. One executable of about 150 KB. In one 60-second measurement it
   used about 3.4 MB of private memory and 0.08% of one CPU core.
 
 ## Setup
