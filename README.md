@@ -1,0 +1,74 @@
+# WinStopJumpLang
+
+Keeps the keyboard language label (`ENG`, `LIT`, ...) in a fixed place in the Windows 11 system tray.
+
+![Before and after](demo.gif)
+
+*The animation is an illustration, not a screen recording.*
+
+## The problem
+
+When a VDI or remote desktop window gets focus, the built-in Windows 11 language indicator can disappear. It comes
+back when the window loses focus. Each time, all tray icons shift sideways and clicks miss their target.
+
+## The solution
+
+Hide the built-in indicator and run this utility instead. It shows the same three-letter label as an ordinary tray
+icon of constant width. When the focused window reports no keyboard layout, the last known label stays.
+
+- Left click: switch to the next keyboard layout.
+- Right click: exit.
+- Follows the light and dark taskbar themes.
+- No window, no settings file, no network access. One executable of about 130 KB. In one 60-second measurement it
+  used about 3.4 MB of private memory and 0.05% of one CPU core.
+
+## Setup
+
+1. Build `WinStopJumpLang.exe` (see below) and put it in a permanent folder.
+2. Hide the built-in indicator. In PowerShell, without administrator rights:
+
+   ```powershell
+   Get-WinLanguageBarOption                        # note the current values
+   Set-WinLanguageBarOption -UseLegacyLanguageBar
+   ```
+
+   If a floating language bar appears, run the command below and select **Hidden** on the **Language Bar** tab:
+
+   ```powershell
+   rundll32.exe Shell32.dll,Control_RunDLL input.dll,,{C07337D3-DB2C-4D0B-9A93-B722A6C106E2}
+   ```
+
+3. Run `WinStopJumpLang.exe`. If the icon is in the overflow menu, drag it to the taskbar.
+4. To start it at sign-in, put a shortcut to it in the folder that opens with `Win+R`, `shell:startup`.
+
+### Uninstall
+
+Exit the utility, delete the executable and the shortcut, then restore the built-in indicator:
+
+```powershell
+Set-WinLanguageBarOption
+```
+
+Add `-UseLegacySwitchMode` if `IsLegacySwitchMode` was `True` before the setup.
+
+## Build
+
+Requires Visual Studio with the C++ desktop workload. In the **x64 Native Tools Command Prompt**:
+
+```bat
+mkdir build
+set FLAGS=/nologo /std:c++20 /utf-8 /W4 /WX /O1 /GL /MT /EHsc /DUNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /Fobuild\
+cl %FLAGS% main.cpp /Fe:build\WinStopJumpLang.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib imm32.lib advapi32.lib
+cl %FLAGS% tests.cpp /Fe:build\tests.exe /link user32.lib gdi32.lib
+build\tests.exe
+```
+
+## Known limits
+
+- A left click cannot switch the layout of a window that runs as administrator. `Win+Space` still works there.
+- The label can lag behind a layout change by up to 0.25 seconds.
+
+## License
+
+Public domain, [Unlicense](LICENSE). The software is provided "as is", without warranty of any kind. The authors are
+not liable for any claim or damage that results from its use.

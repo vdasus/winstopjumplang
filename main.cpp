@@ -1,0 +1,142 @@
+#include <windows.h>
+#include <shellapi.h>
+#include <imm.h>
+#include "label_icon.h"
+#include "layouts.h"
+
+namespace
+{
+constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
+constexpr UINT WM_TRAY = WM_APP + 1;
+constexpr UINT POLL_INTERVAL_MS = 200;
+constexpr UINT POLL_TOLERANCE_MS = 50;
+constexpr UINT MENU_EXIT = 1;
+
+UINT taskbarCreated;
+NOTIFYICONDATAW tray{sizeof(tray)};
+HWND lastWindow;
+HKL layout;
+
+void UpdateIcon(DWORD action)
+{
+    DWORD light = 0, size = sizeof(light);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+
+    HICON previous = tray.hIcon;
+    tray.hIcon = CreateLabelIcon(Label(layout), GetSystemMetrics(SM_CXSMICON), light ? RGB(0, 0, 0) : RGB(255, 255, 255));
+    const LCID locale = MAKELCID(LOWORD(reinterpret_cast<ULONG_PTR>(layout)), SORT_DEFAULT);
+    if (!GetLocaleInfoW(locale, LOCALE_SLOCALIZEDDISPLAYNAME, tray.szTip, ARRAYSIZE(tray.szTip)))
+        lstrcpyW(tray.szTip, L"Unknown language");
+    Shell_NotifyIconW(action, &tray);
+    if (previous) DestroyIcon(previous);
+}
+
+bool IsTaskbarOrSelf(HWND window)
+{
+    if (window == tray.hWnd) return true;
+    wchar_t name[64] = L"";
+    GetClassNameW(window, name, ARRAYSIZE(name));
+    for (const wchar_t* shell : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"NotifyIconOverflowWindow",
+             L"TopLevelWindowForOverflowXamlIsland"})
+        if (!lstrcmpW(name, shell)) return true;
+    return false;
+}
+
+// Keeps the last known layout when the focused window reports none.
+void Poll()
+{
+    HWND window = GetForegroundWindow();
+    if (!window || window != lastWindow && IsTaskbarOrSelf(window)) return;
+    lastWindow = window;
+
+    GUITHREADINFO info{sizeof(info)};
+    HWND target = GetGUIThreadInfo(0, &info) && info.hwndFocus ? info.hwndFocus : window;
+    // Console windows report the real layout only through their IME window.
+    if (HWND ime = ImmGetDefaultIMEWnd(target)) target = ime;
+    const DWORD thread = GetWindowThreadProcessId(target, nullptr);
+    HKL current = thread ? GetKeyboardLayout(thread) : nullptr;
+    if (!current || current == layout) return;
+    layout = current;
+    UpdateIcon(NIM_MODIFY);
+}
+
+void SwitchLayout()
+{
+    std::vector<HKL> layouts(GetKeyboardLayoutList(0, nullptr));
+    GetKeyboardLayoutList(static_cast<int>(layouts.size()), layouts.data());
+    if (!lastWindow || layouts.empty()) return;
+    PostMessageW(lastWindow, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(NextLayout(layouts, layout)));
+    SetForegroundWindow(lastWindow);
+}
+
+void ShowMenu(HWND window)
+{
+    POINT cursor;
+    GetCursorPos(&cursor);
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, MENU_EXIT, L"Exit");
+    // Without this the menu stays open when the user clicks elsewhere.
+    SetForegroundWindow(window);
+    if (TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window, nullptr) == MENU_EXIT)
+        DestroyWindow(window);
+    DestroyMenu(menu);
+}
+
+LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == taskbarCreated && tray.hWnd)
+    {
+        UpdateIcon(NIM_ADD);
+        return 0;
+    }
+    switch (message)
+    {
+    case WM_TIMER:
+        Poll();
+        return 0;
+    case WM_TRAY:
+        if (lParam == WM_LBUTTONUP) SwitchLayout();
+        if (lParam == WM_RBUTTONUP) ShowMenu(window);
+        return 0;
+    case WM_SETTINGCHANGE:
+        if (lParam && !lstrcmpW(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet")) UpdateIcon(NIM_MODIFY);
+        return 0;
+    case WM_DESTROY:
+        Shell_NotifyIconW(NIM_DELETE, &tray);
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
+{
+    CreateMutexW(nullptr, TRUE, L"Local\\WinStopJumpLang");
+    if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+
+    taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    WNDCLASSW windowClass{};
+    windowClass.lpfnWndProc = WindowProc;
+    windowClass.hInstance = instance;
+    windowClass.lpszClassName = APP_NAME;
+    RegisterClassW(&windowClass);
+    // A hidden top-level window: message-only windows do not receive broadcasts such as TaskbarCreated.
+    HWND window = CreateWindowExW(WS_EX_TOOLWINDOW, APP_NAME, APP_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+        instance, nullptr);
+    if (!window) return 1;
+
+    tray.hWnd = window;
+    tray.uID = 1;
+    tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    tray.uCallbackMessage = WM_TRAY;
+    layout = GetKeyboardLayout(0);
+    UpdateIcon(NIM_ADD);
+    SetCoalescableTimer(window, 1, POLL_INTERVAL_MS, nullptr, POLL_TOLERANCE_MS);
+
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
+    return 0;
+}
