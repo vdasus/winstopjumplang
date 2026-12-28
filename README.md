@@ -67,6 +67,29 @@ Set-WinLanguageBarOption
 
 Add `-UseLegacySwitchMode` if `IsLegacySwitchMode` was `True` before the setup.
 
+## An extra layout appears in the remote session
+
+A remote desktop session can contain a keyboard layout that is not in the language list of the remote computer, for
+example `ENG RUM` (English with the Russian - Mnemonic layout). It can even be the default layout of that session, so
+every new window starts with it. This default is separate from the one on the host: English can be first on the host
+and in the language list of the remote computer at the same time.
+
+The utility does not change this. Check the Windows settings:
+
+1. **Order of languages**, on the host and on the remote computer: open **Settings > Time & language >
+   Language & region**. Under **Preferred languages**, open the **...** menu next to English and select **Move up**
+   until it is first.
+2. **Default input method**, on both computers: open **Settings > Time & language > Typing > Advanced keyboard
+   settings** and select English under **Override for default input method**.
+3. **Remote session:** save your work, sign out and connect again. Closing the remote desktop window is not enough: the
+   session keeps the layouts that it has already loaded.
+4. If the layout comes back, tell the remote computer to ignore the layout of the host. Run this command on the remote
+   computer as administrator, then restart it:
+
+   ```bat
+   reg add "HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layout" /v IgnoreRemoteKeyboardLayout /t REG_DWORD /d 1 /f
+   ```
+
 ## Build
 
 Requires Visual Studio with the C++ desktop workload. In the **x64 Native Tools Command Prompt**:

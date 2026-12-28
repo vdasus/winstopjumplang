@@ -30,3 +30,15 @@
 **Cause:** `Poll` skipped the taskbar windows, so the label stayed old until another window got focus. **Fix:** read the
 layout of the taskbar too, but update the label only when that layout changes while the taskbar keeps focus. Taskbar
 focus alone must not change the label, because the layout of the taskbar can differ from that of the last window.
+
+## A remote session starts new windows with a layout that is not in its language list (`ENG RUM`)
+
+**Cause:** the session had the layout `F0330409` (English with Russian - Mnemonic) loaded and set as its default, while
+`HKCU\Keyboard Layout\Preload` held only English and Lithuanian. It probably came from the remote desktop client; this
+was not reproduced. **Fix:** the steps in the README, "An extra layout appears in the remote session". After the layout
+was unloaded and `IgnoreRemoteKeyboardLayout` was set, two reconnects did not bring it back.
+
+## `UnloadKeyboardLayout` returns 0 and the layout stays loaded
+
+**Cause:** Windows does not unload the default layout of the session; `GetLastError` returns 0. **Fix:** set another
+default with `SystemParametersInfoW(SPI_SETDEFAULTINPUTLANG, ...)` first.

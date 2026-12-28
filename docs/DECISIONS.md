@@ -30,3 +30,9 @@ code and an extra step, and the menu already holds **Start with Windows**. Two l
 ## 2026-12-16 Release every change of the utility with a SemVer version and a zip
 
 The steps are in `CLAUDE.md`, Release. **Why:** the user wants each deployed version to be numbered and downloadable.
+
+## 2026-12-28 Do not remove foreign layouts in the utility
+
+An option that unloaded layouts missing from the user's language list was written, tested and dropped before release.
+**Why:** it had to run inside every remote computer, and the user has many. Windows settings are used instead; see the
+README, "An extra layout appears in the remote session".
