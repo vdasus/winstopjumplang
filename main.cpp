@@ -8,7 +8,7 @@
 namespace
 {
 constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
-constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.4.0";
+constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.4.1";
 constexpr wchar_t SETTINGS_KEY[] = L"Software\\WinStopJumpLang";
 constexpr wchar_t TWO_LETTER_VALUE[] = L"TwoLetterLabel";
 constexpr UINT WM_TRAY = WM_APP + 1;
@@ -27,6 +27,7 @@ HWND polledWindow;
 HKL polledLayout;
 HKL layout;
 bool isTwoLetter;
+bool isIconShown;
 
 bool ReadFlag(const wchar_t* key, const wchar_t* name)
 {
@@ -35,7 +36,7 @@ bool ReadFlag(const wchar_t* key, const wchar_t* name)
     return value != 0;
 }
 
-void UpdateIcon(DWORD action)
+void UpdateIcon()
 {
     const bool light = ReadFlag(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
         L"SystemUsesLightTheme");
@@ -46,7 +47,8 @@ void UpdateIcon(DWORD action)
     const LCID locale = MAKELCID(LOWORD(reinterpret_cast<ULONG_PTR>(layout)), SORT_DEFAULT);
     if (!GetLocaleInfoW(locale, LOCALE_SLOCALIZEDDISPLAYNAME, tray.szTip, ARRAYSIZE(tray.szTip)))
         lstrcpyW(tray.szTip, L"Unknown language");
-    Shell_NotifyIconW(action, &tray);
+    // Either call can time out while Explorer is busy; the timer then tries again.
+    isIconShown = Shell_NotifyIconW(NIM_MODIFY, &tray) || Shell_NotifyIconW(NIM_ADD, &tray);
     if (previous) DestroyIcon(previous);
 }
 
@@ -81,7 +83,7 @@ void Poll()
     polledLayout = current;
     if (isIgnored || current == layout) return;
     layout = current;
-    UpdateIcon(NIM_MODIFY);
+    UpdateIcon();
 }
 
 void SwitchLayout()
@@ -99,7 +101,7 @@ void ToggleTwoLetter(HWND window)
     if (RegSetKeyValueW(HKEY_CURRENT_USER, SETTINGS_KEY, TWO_LETTER_VALUE, REG_DWORD, &value, sizeof(value)))
         MessageBoxW(window, L"Cannot save the label setting.", APP_NAME, MB_ICONERROR);
     isTwoLetter = value != 0;
-    UpdateIcon(NIM_MODIFY);
+    UpdateIcon();
 }
 
 void ShowMenu(HWND window)
@@ -133,7 +135,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 {
     if (message == taskbarCreated && tray.hWnd)
     {
-        UpdateIcon(NIM_ADD);
+        UpdateIcon();
         return 0;
     }
     if (message == shellHook && shellHook)
@@ -145,13 +147,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     {
     case WM_TIMER:
         Poll();
+        if (!isIconShown) UpdateIcon();
         return 0;
     case WM_TRAY:
         if (lParam == WM_LBUTTONUP) SwitchLayout();
         if (lParam == WM_RBUTTONUP) ShowMenu(window);
         return 0;
     case WM_SETTINGCHANGE:
-        if (lParam && !lstrcmpW(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet")) UpdateIcon(NIM_MODIFY);
+        if (lParam && !lstrcmpW(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet")) UpdateIcon();
         return 0;
     case WM_DESTROY:
         Shell_NotifyIconW(NIM_DELETE, &tray);
@@ -178,6 +181,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     HWND window = CreateWindowExW(WS_EX_TOOLWINDOW, APP_NAME, APP_NAME, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
         instance, nullptr);
     if (!window) return 1;
+    // Windows blocks this broadcast from Explorer when the utility runs as administrator.
+    ChangeWindowMessageFilterEx(window, taskbarCreated, MSGFLT_ALLOW, nullptr);
 
     tray.hWnd = window;
     tray.uID = 1;
@@ -185,7 +190,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     tray.uCallbackMessage = WM_TRAY;
     layout = GetKeyboardLayout(0);
     isTwoLetter = ReadFlag(SETTINGS_KEY, TWO_LETTER_VALUE);
-    UpdateIcon(NIM_ADD);
+    UpdateIcon();
     shellHook = RegisterWindowMessageW(L"SHELLHOOK");
     RegisterShellHookWindow(window);
     SetCoalescableTimer(window, 1, POLL_INTERVAL_MS, nullptr, POLL_TOLERANCE_MS);

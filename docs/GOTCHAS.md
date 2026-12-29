@@ -10,6 +10,13 @@
 **Cause:** message-only windows do not receive broadcasts. **Fix:** use a hidden top-level window (`WS_POPUP` with
 `WS_EX_TOOLWINDOW`) and add the icon again on `TaskbarCreated`.
 
+## The utility runs but its icon is missing
+
+**Cause:** `Shell_NotifyIconW(NIM_ADD)` can fail while Explorer is busy, for example at sign-in, and `NIM_MODIFY` never
+adds an icon. As administrator, Windows also blocks the `TaskbarCreated` broadcast from Explorer. **Fix:** `UpdateIcon`
+tries `NIM_MODIFY`, then `NIM_ADD`, and the timer repeats it until one succeeds; `ChangeWindowMessageFilterEx` allows
+the broadcast. Found by code review; neither failure was reproduced on a live taskbar.
+
 ## The tray menu stays open when the user clicks elsewhere
 
 **Cause:** the window that owns the menu is not in the foreground. **Fix:** call `SetForegroundWindow(window)` before

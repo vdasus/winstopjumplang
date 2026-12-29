@@ -2,6 +2,21 @@
 #include "autostart.h"
 #include "label_icon.h"
 #include "layouts.h"
+#include <shellapi.h>
+
+// main.cpp runs against a fake Explorer that can refuse calls.
+static bool isExplorerReady, isIconAdded;
+static BOOL FakeNotifyIcon(DWORD action, NOTIFYICONDATAW*)
+{
+    if (!isExplorerReady || (action == NIM_ADD) == isIconAdded) return FALSE;
+    isIconAdded = action != NIM_DELETE;
+    return TRUE;
+}
+#define Shell_NotifyIconW FakeNotifyIcon
+#define wWinMain AppMain
+#include "main.cpp"
+#undef wWinMain
+#pragma comment(lib, "imm32.lib")
 
 static int failures;
 #define CHECK(condition) \
@@ -58,6 +73,18 @@ int main()
         CHECK(rows == (letters == 2 ? 12 : 8)); // two letters are taller
         CHECK(std::count(opacity.begin(), opacity.end(), BYTE{255}) >= 10); // some strokes fill whole pixels
     }
+
+    UpdateIcon(); // Explorer is busy at sign-in
+    Poll(); // settles the layout, so that only the retry can add the icon below
+    CHECK(!isIconAdded);
+    isExplorerReady = true;
+    WindowProc(nullptr, WM_TIMER, 0, 0);
+    CHECK(isIconAdded);
+    isIconAdded = false; // Explorer restarted
+    taskbarCreated = WM_APP + 2;
+    tray.hWnd = GetDesktopWindow();
+    WindowProc(nullptr, taskbarCreated, 0, 0);
+    CHECK(isIconAdded);
 
     std::puts(failures ? "Tests failed" : "All tests passed");
     return failures;
