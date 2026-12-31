@@ -70,7 +70,7 @@ int main()
         for (int y = 0; y < 16; ++y)
             rows += std::any_of(&opacity[y * 16], &opacity[y * 16] + 16, [](BYTE value) { return value != 0; });
         CHECK(letters == lstrlenW(label)); // an empty pixel column separates the letters
-        CHECK(rows == (letters == 2 ? 12 : 8)); // two letters are taller
+        CHECK(rows == (letters == 2 ? 10 : 8)); // two letters are taller
         CHECK(std::count(opacity.begin(), opacity.end(), BYTE{255}) >= 10); // some strokes fill whole pixels
     }
 

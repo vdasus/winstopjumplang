@@ -8,7 +8,7 @@
 namespace
 {
 constexpr wchar_t APP_NAME[] = L"WinStopJumpLang";
-constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.4.1";
+constexpr wchar_t APP_TITLE[] = L"WinStopJumpLang 1.4.2";
 constexpr wchar_t SETTINGS_KEY[] = L"Software\\WinStopJumpLang";
 constexpr wchar_t TWO_LETTER_VALUE[] = L"TwoLetterLabel";
 constexpr UINT WM_TRAY = WM_APP + 1;

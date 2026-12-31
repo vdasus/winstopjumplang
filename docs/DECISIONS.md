@@ -36,3 +36,9 @@ The steps are in `CLAUDE.md`, Release. **Why:** the user wants each deployed ver
 An option that unloaded layouts missing from the user's language list was written, tested and dropped before release.
 **Why:** it had to run inside every remote computer, and the user has many. Windows settings are used instead; see the
 README, "An extra layout appears in the remote session".
+
+## 2026-12-31 Draw the two-letter label 10 px tall
+
+At 16 px, two letters are 10 px tall instead of 12 px. **Why:** at 12 px the letters were squeezed to fit the width and
+looked stretched next to the other tray icons. The user chose this from six rendered variants; plain Segoe UI text with
+9 px capitals was the main alternative. This replaces the 12 px height in the entry about the two-letter label.
